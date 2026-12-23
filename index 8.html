@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOONLIGHT</title>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--night:#101a38;--deep:#1d2b57;--silver:#dfe6f5;--violet:#8d7ac7;--fire:#f29a4a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Alegreya,Georgia,serif;color:var(--silver);background:linear-gradient(var(--night),var(--deep) 75%,#3b3367)}
+main{max-width:420px;margin:auto;padding:80px 20px 200px;text-align:center}
+svg.logo{width:100%;max-width:340px}
+h1{font-size:2.6rem;letter-spacing:.12em;margin:4px 0 24px}
+input,select,button{font:inherit;font-size:1rem;border-radius:8px;border:1px solid var(--violet);padding:11px;background:#0d1530;color:var(--silver)}
+main input,main select,main button{width:100%;margin-bottom:10px}
+button{cursor:pointer}
+button.primary{background:var(--fire);color:#231405;border:0;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--fire)}
+#chat{position:fixed;top:10px;left:10px;width:min(300px,calc(100vw - 20px))}
+#panel{background:#0b1129f2;border:1px solid var(--violet);border-radius:10px;padding:8px;margin-top:6px}
+#log{height:190px;overflow-y:auto;font-size:.95rem;overflow-wrap:anywhere}
+#log b{color:var(--fire)}
+#send{display:flex;gap:6px}
+#msg{flex:1;min-width:0}
+#status{font-size:.85rem;color:#f7b4a0;margin:4px 0}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="chat" hidden>
+  <button id="toggle" aria-expanded="false" data-t="chat"></button>
+  <div id="panel" hidden>
+    <div id="log" aria-live="polite"></div>
+    <p id="status"></p>
+    <form id="send"><input id="msg" maxlength="200" autocomplete="off"><button data-t="sendBtn"></button></form>
+  </div>
+</div>
+<main>
+  <svg class="logo" viewBox="0 0 340 150" aria-hidden="true">
+    <circle cx="170" cy="65" r="55" fill="#dfe6f5"/>
+    <circle cx="150" cy="50" r="9" fill="#c3cce3"/><circle cx="192" cy="78" r="13" fill="#c3cce3"/>
+    <path fill="#070c1f" d="M0 150V122L30 100l28 22V108l26-22 26 22v18l22-20 18 16V92l12-10V62l8-18 8 18v20l12 10v30l22-18 24 20v-30l26-20 26 20v14l28-20 24 24v22z"/>
+    <path fill="#f29a4a" d="M25 126h9v11h-9zm56-12h8v11h-8zm86-14h7v12h-7zm90-4h9v11h-9zm50 22h8v10h-8z"/>
+  </svg>
+  <h1>MOONLIGHT</h1>
+  <select id="lang" aria-label="Language">
+    <option value="en">English</option><option value="de">Deutsch</option><option value="el">Ελληνικά</option>
+  </select>
+  <form id="auth">
+    <input id="name" maxlength="16" autocomplete="nickname" hidden>
+    <input id="email" type="email" autocomplete="email" required>
+    <input id="pass" type="password" autocomplete="current-password" minlength="6">
+    <button class="primary" id="go"></button>
+    <button type="button" id="mode"></button>
+    <button type="button" id="reset" data-t="reset"></button>
+  </form>
+  <p id="authMsg" role="status"></p>
+  <div id="menu" hidden>
+  <p id="hello"></p>
+  <button class="primary" disabled data-t="create"></button>
+  <button disabled data-t="join"></button>
+  <p data-t="soon"></p>
+  <button id="logout" data-t="logout"></button>
+  </div>
+</main>
+<script>
+const T={
+en:{chat:"Chat",sendBtn:"Send",create:"Create game",join:"Join game",soon:"Rooms arrive in the next step.",name:"Your name",msg:"Write a message",connecting:"Connecting…",error:"Chat is not connected. Check Firestore and its rules.",anon:"Guest"},
+de:{chat:"Chat",sendBtn:"Senden",create:"Spiel erstellen",join:"Spiel beitreten",soon:"Räume kommen im nächsten Schritt.",name:"Dein Name",msg:"Nachricht schreiben",connecting:"Verbinden…",error:"Chat nicht verbunden. Prüfe Firestore und die Regeln.",anon:"Gast"},
+el:{chat:"Συνομιλία",sendBtn:"Αποστολή",create:"Νέο παιχνίδι",join:"Συμμετοχή",soon:"Τα δωμάτια έρχονται στο επόμενο βήμα.",name:"Το όνομά σου",msg:"Γράψε μήνυμα",connecting:"Σύνδεση…",error:"Η συνομιλία δεν συνδέθηκε. Έλεγξε το Firestore και τους κανόνες.",anon:"Επισκέπτης"}
+};
+const A={
+en:{email:"Email",pass:"Password (6+ characters)",login:"Log in",signup:"Create account",toSignup:"New here? Create an account",toLogin:"I already have an account",reset:"Forgot password?",logout:"Log out",needName:"Enter a player name.",resetSent:"If this email has an account, a reset link is on its way.",needEmail:"Enter your email first.",used:"This email already has an account.",bad:"Wrong email or password.",weak:"The password needs at least 6 characters.",fail:"That did not work. Check your input and connection."},
+de:{email:"E-Mail",pass:"Passwort (mind. 6 Zeichen)",login:"Anmelden",signup:"Konto erstellen",toSignup:"Neu hier? Konto erstellen",toLogin:"Ich habe schon ein Konto",reset:"Passwort vergessen?",logout:"Abmelden",needName:"Gib einen Spielernamen ein.",resetSent:"Falls es ein Konto gibt, kommt ein Link per E-Mail.",needEmail:"Gib zuerst deine E-Mail ein.",used:"Diese E-Mail hat schon ein Konto.",bad:"E-Mail oder Passwort falsch.",weak:"Das Passwort braucht mindestens 6 Zeichen.",fail:"Das hat nicht geklappt. Prüfe Eingabe und Verbindung."},
+el:{email:"Email",pass:"Κωδικός (6+ χαρακτήρες)",login:"Σύνδεση",signup:"Δημιουργία λογαριασμού",toSignup:"Νέος εδώ; Φτιάξε λογαριασμό",toLogin:"Έχω ήδη λογαριασμό",reset:"Ξέχασες τον κωδικό;",logout:"Αποσύνδεση",needName:"Γράψε όνομα παίκτη.",resetSent:"Αν υπάρχει λογαριασμός, θα λάβεις email με σύνδεσμο.",needEmail:"Γράψε πρώτα το email σου.",used:"Αυτό το email έχει ήδη λογαριασμό.",bad:"Λάθος email ή κωδικός.",weak:"Ο κωδικός θέλει τουλάχιστον 6 χαρακτήρες.",fail:"Δεν έγινε. Έλεγξε τα στοιχεία και τη σύνδεση."}
+};
+for(const k in A)Object.assign(T[k],A[k]);
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let lang=store.get("ml-lang")||"en", statusKey="connecting", signup=false, authKey=null;
+function translate(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll("[data-t]").forEach(el=>el.textContent=T[lang][el.dataset.t]);
+  $("name").placeholder=T[lang].name;
+  $("msg").placeholder=T[lang].msg;
+  $("email").placeholder=T[lang].email;
+  $("pass").placeholder=T[lang].pass;
+  $("go").textContent=T[lang][signup?"signup":"login"];
+  $("mode").textContent=T[lang][signup?"toLogin":"toSignup"];
+  $("authMsg").textContent=authKey?T[lang][authKey]:"";
+  $("status").textContent=statusKey?T[lang][statusKey]:"";
+}
+window.ml={t:k=>T[lang][k],setStatus(k){statusKey=k;translate()},send:null,
+  auth(k){authKey=k;translate()}, isSignup:()=>signup};
+$("mode").onclick=()=>{signup=!signup;authKey=null;$("name").hidden=!signup;translate()};
+$("lang").value=lang;
+$("lang").onchange=e=>{lang=e.target.value;store.set("ml-lang",lang);translate()};
+$("toggle").onclick=()=>{const p=$("panel");p.hidden=!p.hidden;$("toggle").setAttribute("aria-expanded",!p.hidden);$("log").scrollTop=$("log").scrollHeight};
+$("send").onsubmit=async e=>{
+  e.preventDefault();
+  const text=$("msg").value.trim();
+  if(!text||!window.ml.send)return;
+  $("msg").value="";
+  try{await window.ml.send(text)}
+  catch(err){$("msg").value=text;window.ml.setStatus("error")}
+};
+translate();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,updateProfile,sendPasswordResetEmail,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({
+  apiKey:"AIzaSyDByrk2sqPrv3ygmyVMq7VbJ2NbJ7Gasco",
+  authDomain:"moonlight-4d496.firebaseapp.com",
+  projectId:"moonlight-4d496",
+  storageBucket:"moonlight-4d496.firebasestorage.app",
+  messagingSenderId:"362755114906",
+  appId:"1:362755114906:web:5bf73edf39574671b6dc23"
+});
+const chat=collection(getFirestore(app),"chat");
+const auth=getAuth(app), $=id=>document.getElementById(id);
+const codes={"auth/email-already-in-use":"used","auth/invalid-credential":"bad","auth/weak-password":"weak"};
+const fail=e=>window.ml.auth(codes[e.code]||"fail");
+let stop=null, busy=false;
+function show(user){
+  $("auth").hidden=!!user;
+  $("menu").hidden=$("chat").hidden=!user;
+  $("hello").textContent=user?(user.displayName||user.email.split("@")[0]):"";
+}
+$("auth").onsubmit=async e=>{
+  e.preventDefault();
+  const email=$("email").value.trim(), pass=$("pass").value, name=$("name").value.trim();
+  if(window.ml.isSignup()&&!name)return window.ml.auth("needName");
+  if(pass.length<6)return window.ml.auth("weak");
+  if(busy)return;
+  busy=true;window.ml.auth(null);
+  try{
+    if(window.ml.isSignup()){
+      const {user}=await createUserWithEmailAndPassword(auth,email,pass);
+      await updateProfile(user,{displayName:name});
+      show(user);
+    }else await signInWithEmailAndPassword(auth,email,pass);
+    $("pass").value="";
+  }catch(err){fail(err)}
+  busy=false;
+};
+$("reset").onclick=async()=>{
+  const email=$("email").value.trim();
+  if(!email)return window.ml.auth("needEmail");
+  try{await sendPasswordResetEmail(auth,email);window.ml.auth("resetSent")}catch(err){fail(err)}
+};
+$("logout").onclick=()=>signOut(auth);
+window.ml.send=text=>{
+  const u=auth.currentUser;
+  return addDoc(chat,{uid:u.uid,name:(u.displayName||u.email.split("@")[0]).slice(0,16),text,time:serverTimestamp()});
+};
+onAuthStateChanged(auth,user=>{
+  show(user);
+  if(stop){stop();stop=null}
+  $("log").replaceChildren();
+  if(!user)return;
+  stop=onSnapshot(query(chat,orderBy("time","desc"),limit(50)),snap=>{
+    $("log").replaceChildren(...snap.docs.reverse().map(d=>{
+      const p=document.createElement("p"),b=document.createElement("b");
+      b.textContent=d.data().name+": ";
+      p.append(b,d.data().text);
+      return p;
+    }));
+    $("log").scrollTop=$("log").scrollHeight;
+    window.ml.setStatus(null);
+  },()=>window.ml.setStatus("error"));
+});
+</script>
+</body>
+</html>
