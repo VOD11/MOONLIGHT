@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOONLIGHT</title>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--night:#101a38;--deep:#1d2b57;--silver:#dfe6f5;--violet:#8d7ac7;--fire:#f29a4a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Alegreya,Georgia,serif;color:var(--silver);background:linear-gradient(var(--night),var(--deep) 75%,#3b3367)}
+main{max-width:420px;margin:auto;padding:80px 20px 200px;text-align:center}
+svg.logo{width:100%;max-width:340px}
+h1{font-size:2.6rem;letter-spacing:.12em;margin:4px 0 24px}
+input,select,button{font:inherit;font-size:1rem;border-radius:8px;border:1px solid var(--violet);padding:11px;background:#0d1530;color:var(--silver)}
+main input,main select,main button{width:100%;margin-bottom:10px}
+button{cursor:pointer}
+button.primary{background:var(--fire);color:#231405;border:0;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--fire)}
+#chat{position:fixed;top:10px;left:10px;width:min(300px,calc(100vw - 20px))}
+#panel{background:#0b1129f2;border:1px solid var(--violet);border-radius:10px;padding:8px;margin-top:6px}
+#log{height:190px;overflow-y:auto;font-size:.95rem;overflow-wrap:anywhere}
+#log b{color:var(--fire)}
+#send{display:flex;gap:6px}
+#msg{flex:1;min-width:0}
+#status{font-size:.85rem;color:#f7b4a0;margin:4px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #8d7ac755;text-align:left;overflow-wrap:anywhere}
+.row button{width:auto!important;margin:0!important;padding:6px 12px}
+#chat{z-index:3}
+#world{position:fixed;inset:0;z-index:2;touch-action:none;user-select:none;-webkit-user-select:none}
+#world canvas{display:block}
+#exit{position:absolute;top:10px;right:10px}
+#stick{position:absolute;left:24px;bottom:30px;width:120px;height:120px;border-radius:50%;background:#ffffff22}
+#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#dfe6f599}
+#acts{position:absolute;right:20px;bottom:40px;display:flex;gap:10px}
+#acts button{font-size:1.8rem;width:64px;height:64px;border-radius:50%;padding:0}
+#netMsg{position:absolute;top:50px;right:10px;margin:0;max-width:220px;text-shadow:0 0 4px #000}
+[hidden]{display:none}
+:root{--edge:#8d7ac766}
+body{background:radial-gradient(circle at 50% 0,#33437f,var(--night) 55%,#070b1c) fixed;line-height:1.4}
+input,select,button{border-radius:12px;border-color:var(--edge);min-height:46px}
+button{transition:transform .1s,filter .15s}
+button:hover{filter:brightness(1.2)}button:active{transform:scale(.97)}
+button.primary{background:linear-gradient(#ffb866,#e8852f);box-shadow:0 4px 18px #f29a4a44}
+#auth,#newRoom,#room{background:#0c1330cc;border:1px solid var(--edge);border-radius:20px;padding:18px;box-shadow:0 14px 40px #0007;margin-bottom:14px}
+.row{background:#1a2650;border:1px solid var(--edge);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+#toggle{min-height:40px;background:#0b1129e6}
+#panel{border-radius:16px;box-shadow:0 10px 30px #0008}
+#log p{background:#1a2650;border-radius:10px;padding:5px 9px;margin:0 0 6px}
+details{background:#24164a;border:1px solid var(--fire);border-radius:14px;padding:10px 14px;margin:10px 0}
+summary{cursor:pointer;font-weight:700}
+#hud{position:absolute;top:64px;left:50%;transform:translateX(-50%);width:min(280px,80vw);text-align:center;pointer-events:none}
+#phase{display:inline-block;margin:0;background:#0b1129d9;border:1px solid var(--edge);border-radius:99px;padding:6px 16px}
+#hud details{pointer-events:auto}
+#netMsg{top:auto!important;bottom:170px}
+#acts{bottom:calc(40px + env(safe-area-inset-bottom,0px))!important}
+#ritual{position:absolute;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;background:#0b1129e6;border:1px solid var(--fire);border-radius:18px;padding:12px;text-align:center;max-height:42vh;overflow:auto}
+#ritual button{margin:4px;padding:6px 14px}
+#ritual button[aria-pressed=true]{background:var(--fire);color:#231405}
+#love{color:#ffa9c9;text-shadow:0 0 6px #000;margin:4px}
+</style>
+</head>
+<body>
+<div id="chat" hidden>
+  <button id="toggle" aria-expanded="false" data-t="chat"></button>
+  <div id="panel" hidden>
+    <div id="log" aria-live="polite"></div>
+    <p id="status"></p>
+    <form id="send"><input id="msg" maxlength="200" autocomplete="off"><button data-t="sendBtn"></button></form>
+  </div>
+</div>
+<div id="world" hidden>
+  <button id="exit" data-t="exit"></button>
+  <p id="netMsg"></p>
+  <div id="ritual" hidden><p></p><div></div></div>
+  <div id="hud"><p id="phase"></p><p id="love"></p><details id="myRole"><summary></summary><p></p></details></div>
+  <div id="stick"><i></i></div>
+  <div id="acts"><button id="wolf">🐺</button><button id="jump">⤴️</button></div>
+</div>
+<main>
+  <svg class="logo" viewBox="0 0 340 150" aria-hidden="true">
+    <circle cx="170" cy="65" r="55" fill="#dfe6f5"/>
+    <circle cx="150" cy="50" r="9" fill="#c3cce3"/><circle cx="192" cy="78" r="13" fill="#c3cce3"/>
+    <path fill="#070c1f" d="M0 150V122L30 100l28 22V108l26-22 26 22v18l22-20 18 16V92l12-10V62l8-18 8 18v20l12 10v30l22-18 24 20v-30l26-20 26 20v14l28-20 24 24v22z"/>
+    <path fill="#f29a4a" d="M25 126h9v11h-9zm56-12h8v11h-8zm86-14h7v12h-7zm90-4h9v11h-9zm50 22h8v10h-8z"/>
+  </svg>
+  <h1>MOONLIGHT</h1>
+  <select id="lang" aria-label="Language">
+    <option value="en">English</option><option value="de">Deutsch</option><option value="el">Ελληνικά</option>
+  </select>
+  <form id="auth">
+    <input id="name" maxlength="16" autocomplete="nickname" hidden>
+    <input id="email" type="email" autocomplete="email" required>
+    <input id="pass" type="password" autocomplete="current-password" minlength="6">
+    <button class="primary" id="go"></button>
+    <button type="button" id="mode"></button>
+    <button type="button" id="reset" data-t="reset"></button>
+  </form>
+  <p id="authMsg" role="status"></p>
+  <div id="menu" hidden>
+  <p id="hello"></p>
+  <div id="home">
+    <form id="newRoom">
+      <input id="rname" maxlength="24" required>
+      <select id="max"><option>8</option><option>9</option><option>10</option><option>11</option><option selected>12</option></select>
+      <input id="rpw" maxlength="20" autocomplete="off">
+      <button class="primary" data-t="create"></button>
+    </form>
+    <h2 data-t="open"></h2>
+    <div id="list"></div>
+  </div>
+  <div id="room" hidden>
+    <h2 id="title"></h2>
+    <div id="players"></div>
+    <div id="maps"></div>
+    <details id="roleCard" hidden><summary></summary><p></p></details>
+    <button class="primary" id="enter" data-t="enter3d" hidden></button>
+    <div id="hostBox">
+      <select id="level"><option value="easy"></option><option value="normal" selected></option><option value="hard"></option></select>
+      <button id="addBot" data-t="addBot"></button>
+      <label><input type="checkbox" id="fill" checked style="width:auto"> <span data-t="fill"></span></label>
+      <button class="primary" id="start" data-t="start"></button>
+    </div>
+    <button class="primary" id="ready"></button>
+    <button id="leave" data-t="leave"></button>
+  </div>
+  <p id="roomMsg" role="status"></p>
+  <button id="logout" data-t="logout"></button>
+  </div>
+</main>
+<script>
+const T={
+en:{chat:"Chat",sendBtn:"Send",create:"Create game",join:"Join game",soon:"Rooms arrive in the next step.",name:"Your name",msg:"Write a message",connecting:"Connecting…",error:"Chat is not connected. Check Firestore and its rules.",anon:"Guest"},
+de:{chat:"Chat",sendBtn:"Senden",create:"Spiel erstellen",join:"Spiel beitreten",soon:"Räume kommen im nächsten Schritt.",name:"Dein Name",msg:"Nachricht schreiben",connecting:"Verbinden…",error:"Chat nicht verbunden. Prüfe Firestore und die Regeln.",anon:"Gast"},
+el:{chat:"Συνομιλία",sendBtn:"Αποστολή",create:"Νέο παιχνίδι",join:"Συμμετοχή",soon:"Τα δωμάτια έρχονται στο επόμενο βήμα.",name:"Το όνομά σου",msg:"Γράψε μήνυμα",connecting:"Σύνδεση…",error:"Η συνομιλία δεν συνδέθηκε. Έλεγξε το Firestore και τους κανόνες.",anon:"Επισκέπτης"}
+};
+const A={
+en:{email:"Email",pass:"Password (6+ characters)",login:"Log in",signup:"Create account",toSignup:"New here? Create an account",toLogin:"I already have an account",reset:"Forgot password?",logout:"Log out",needName:"Enter a player name.",resetSent:"If this email has an account, a reset link is on its way.",needEmail:"Enter your email first.",used:"This email already has an account.",bad:"Wrong email or password.",weak:"The password needs at least 6 characters.",fail:"That did not work. Check your input and connection."},
+de:{email:"E-Mail",pass:"Passwort (mind. 6 Zeichen)",login:"Anmelden",signup:"Konto erstellen",toSignup:"Neu hier? Konto erstellen",toLogin:"Ich habe schon ein Konto",reset:"Passwort vergessen?",logout:"Abmelden",needName:"Gib einen Spielernamen ein.",resetSent:"Falls es ein Konto gibt, kommt ein Link per E-Mail.",needEmail:"Gib zuerst deine E-Mail ein.",used:"Diese E-Mail hat schon ein Konto.",bad:"E-Mail oder Passwort falsch.",weak:"Das Passwort braucht mindestens 6 Zeichen.",fail:"Das hat nicht geklappt. Prüfe Eingabe und Verbindung."},
+el:{email:"Email",pass:"Κωδικός (6+ χαρακτήρες)",login:"Σύνδεση",signup:"Δημιουργία λογαριασμού",toSignup:"Νέος εδώ; Φτιάξε λογαριασμό",toLogin:"Έχω ήδη λογαριασμό",reset:"Ξέχασες τον κωδικό;",logout:"Αποσύνδεση",needName:"Γράψε όνομα παίκτη.",resetSent:"Αν υπάρχει λογαριασμός, θα λάβεις email με σύνδεσμο.",needEmail:"Γράψε πρώτα το email σου.",used:"Αυτό το email έχει ήδη λογαριασμό.",bad:"Λάθος email ή κωδικός.",weak:"Ο κωδικός θέλει τουλάχιστον 6 χαρακτήρες.",fail:"Δεν έγινε. Έλεγξε τα στοιχεία και τη σύνδεση."}
+};
+const R={
+en:{open:"Open rooms",leave:"Leave room",rname:"Room name",rpw:"Password (only for private rooms)",join:"Join",enter:"Return",ready:"I'm ready",unready:"Not ready",isReady:"Ready",waiting:"Waiting",kick:"Remove",none:"No rooms yet. Create the first one.",askPw:"Room password:",host:"Host",players:"players",full:"This room is full.",gone:"This room was closed.",denied:"Could not join. Check the password and Firestore rules."},
+de:{open:"Offene Räume",leave:"Raum verlassen",rname:"Raumname",rpw:"Passwort (nur für private Räume)",join:"Beitreten",enter:"Zurück",ready:"Ich bin bereit",unready:"Nicht bereit",isReady:"Bereit",waiting:"Wartet",kick:"Entfernen",none:"Noch keine Räume. Erstelle den ersten.",askPw:"Raumpasswort:",host:"Leiter",players:"Spieler",full:"Dieser Raum ist voll.",gone:"Dieser Raum wurde geschlossen.",denied:"Beitritt fehlgeschlagen. Prüfe Passwort und Firestore-Regeln."},
+el:{open:"Ανοιχτά δωμάτια",leave:"Έξοδος",rname:"Όνομα δωματίου",rpw:"Κωδικός (μόνο για ιδιωτικά)",join:"Είσοδος",enter:"Επιστροφή",ready:"Είμαι έτοιμος",unready:"Όχι έτοιμος",isReady:"Έτοιμος",waiting:"Αναμονή",kick:"Αφαίρεση",none:"Κανένα δωμάτιο ακόμα. Φτιάξε το πρώτο.",askPw:"Κωδικός δωματίου:",host:"Οικοδεσπότης",players:"παίκτες",full:"Το δωμάτιο είναι γεμάτο.",gone:"Το δωμάτιο έκλεισε.",denied:"Η είσοδος απέτυχε. Έλεγξε τον κωδικό και τους κανόνες."}
+};
+for(const k in R)Object.assign(T[k],R[k]);
+const M={
+en:{addBot:"Add bot",fill:"Fill up to 8 with bots",start:"Start game",easy:"Easy bots",normal:"Normal bots",hard:"Hard bots",notReady:"Not everyone is ready.",few:"You need at least 8 players.",vote:"Vote for a map",chosen:"Map chosen",m0:"🌙 Moonlight Village",m1:"❄️ Snowy Village",m2:"🍂 Autumn Village",m3:"👻 Haunted Village",m4:"🌸 Spring Village"},
+de:{addBot:"Bot hinzufügen",fill:"Mit Bots auf 8 auffüllen",start:"Spiel starten",easy:"Leichte Bots",normal:"Normale Bots",hard:"Schwere Bots",notReady:"Noch nicht alle sind bereit.",few:"Ihr braucht mindestens 8 Spieler.",vote:"Stimmt für eine Karte",chosen:"Gewählte Karte",m0:"🌙 Mondscheindorf",m1:"❄️ Schneedorf",m2:"🍂 Herbstdorf",m3:"👻 Spukdorf",m4:"🌸 Frühlingsdorf"},
+el:{addBot:"Προσθήκη bot",fill:"Συμπλήρωση με bot ως τους 8",start:"Έναρξη",easy:"Εύκολα bot",normal:"Κανονικά bot",hard:"Δύσκολα bot",notReady:"Δεν είναι όλοι έτοιμοι.",few:"Χρειάζονται τουλάχιστον 8 παίκτες.",vote:"Ψηφίστε χάρτη",chosen:"Επιλεγμένος χάρτης",m0:"🌙 Χωριό του Φεγγαριού",m1:"❄️ Χιονισμένο Χωριό",m2:"🍂 Φθινοπωρινό Χωριό",m3:"👻 Στοιχειωμένο Χωριό",m4:"🌸 Ανοιξιάτικο Χωριό"}
+};
+for(const k in M)Object.assign(T[k],M[k]);
+T.en.enter3d="Enter the village";T.de.enter3d="Dorf betreten";T.el.enter3d="Μπες στο χωριό";
+T.en.exit="Leave village";T.de.exit="Dorf verlassen";T.el.exit="Έξοδος από το χωριό";
+for(const k in A)Object.assign(T[k],A[k]);
+const G={
+en:{showRole:"Tap to see your role",night:"🌙 Night",day:"☀️ Day",wolf:["🐺 Werewolf","At night you can transform. Stay hidden by day."],villager:["🧑‍🌾 Villager","Watch the others and find the wolves."],seer:["🔮 Seer","You will be able to check a player's role."],witch:["🧪 Witch","You will have one healing and one poison potion."],cupid:["💘 Cupid","You will link two players as lovers."]},
+de:{showRole:"Tippe, um deine Rolle zu sehen",night:"🌙 Nacht",day:"☀️ Tag",wolf:["🐺 Werwolf","Nachts kannst du dich verwandeln. Bleib tagsüber unerkannt."],villager:["🧑‍🌾 Dorfbewohner","Beobachte die anderen und finde die Wölfe."],seer:["🔮 Seherin","Du wirst die Rolle eines Spielers prüfen können."],witch:["🧪 Hexe","Du wirst einen Heiltrank und einen Gifttrank haben."],cupid:["💘 Amor","Du wirst zwei Spieler zu Verliebten machen."]},
+el:{showRole:"Πάτα για να δεις τον ρόλο σου",night:"🌙 Νύχτα",day:"☀️ Μέρα",wolf:["🐺 Λυκάνθρωπος","Τη νύχτα μπορείς να μεταμορφωθείς. Τη μέρα μείνε κρυφός."],villager:["🧑‍🌾 Χωρικός","Παρατήρησε τους άλλους και βρες τους λύκους."],seer:["🔮 Μάντισσα","Θα μπορείς να ελέγχεις τον ρόλο ενός παίκτη."],witch:["🧪 Μάγισσα","Θα έχεις ένα φίλτρο ίασης και ένα δηλητήριο."],cupid:["💘 Έρωτας","Θα ενώσεις δύο παίκτες ως ερωτευμένους."]}
+};
+for(const k in G)Object.assign(T[k],G[k]);
+const C={
+en:{gather:"🔥 Gather at the fire",cup:"💘 Cupid wakes",see:"🔮 The Seer wakes",pick2:"Choose two players to become lovers.",pick1:"Choose a player to reveal their role.",wait:"Close your eyes by the fire…",done:"Done. Wait for the others.",love:"💘 You are in love with "},
+de:{gather:"🔥 Versammelt euch am Feuer",cup:"💘 Amor erwacht",see:"🔮 Die Seherin erwacht",pick2:"Wähle zwei Spieler, die sich verlieben.",pick1:"Wähle einen Spieler, um seine Rolle zu sehen.",wait:"Schließe am Feuer die Augen…",done:"Fertig. Warte auf die anderen.",love:"💘 Du liebst "},
+el:{gather:"🔥 Μαζευτείτε στη φωτιά",cup:"💘 Ξυπνά ο Έρωτας",see:"🔮 Ξυπνά η Μάντισσα",pick2:"Διάλεξε δύο παίκτες να ερωτευτούν.",pick1:"Διάλεξε παίκτη για να δεις τον ρόλο του.",wait:"Κλείσε τα μάτια δίπλα στη φωτιά…",done:"Έγινε. Περίμενε τους άλλους.",love:"💘 Είσαι ερωτευμένος με "}
+};
+for(const k in C)Object.assign(T[k],C[k]);
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let lang=store.get("ml-lang")||"en", statusKey="connecting", signup=false, authKey=null;
+function translate(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll("[data-t]").forEach(el=>el.textContent=T[lang][el.dataset.t]);
+  $("name").placeholder=T[lang].name;
+  $("msg").placeholder=T[lang].msg;
+  $("email").placeholder=T[lang].email;
+  $("pass").placeholder=T[lang].pass;
+  $("go").textContent=T[lang][signup?"signup":"login"];
+  $("mode").textContent=T[lang][signup?"toLogin":"toSignup"];
+  $("authMsg").textContent=authKey?T[lang][authKey]:"";
+  $("rname").placeholder=T[lang].rname;
+  $("rpw").placeholder=T[lang].rpw;
+  if(window.ml&&window.ml.render)window.ml.render();
+  $("status").textContent=statusKey?T[lang][statusKey]:"";
+}
+window.ml={t:k=>T[lang][k],setStatus(k){statusKey=k;translate()},send:null,
+  auth(k){authKey=k;translate()}, isSignup:()=>signup};
+$("mode").onclick=()=>{signup=!signup;authKey=null;$("name").hidden=!signup;translate()};
+$("lang").value=lang;
+$("lang").onchange=e=>{lang=e.target.value;store.set("ml-lang",lang);translate()};
+$("toggle").onclick=()=>{const p=$("panel");p.hidden=!p.hidden;$("toggle").setAttribute("aria-expanded",!p.hidden);$("log").scrollTop=$("log").scrollHeight};
+$("send").onsubmit=async e=>{
+  e.preventDefault();
+  const text=$("msg").value.trim();
+  if(!text||!window.ml.send)return;
+  $("msg").value="";
+  try{await window.ml.send(text)}
+  catch(err){$("msg").value=text;window.ml.setStatus("error")}
+};
+translate();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,updateProfile,sendPasswordResetEmail,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp,doc,writeBatch,runTransaction,updateDoc,deleteDoc,deleteField,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({
+  apiKey:"AIzaSyDByrk2sqPrv3ygmyVMq7VbJ2NbJ7Gasco",
+  authDomain:"moonlight-4d496.firebaseapp.com",
+  projectId:"moonlight-4d496",
+  storageBucket:"moonlight-4d496.firebasestorage.app",
+  messagingSenderId:"362755114906",
+  appId:"1:362755114906:web:5bf73edf39574671b6dc23"
+});
+const chat=collection(getFirestore(app),"chat");
+const auth=getAuth(app), $=id=>document.getElementById(id);
+const codes={"auth/email-already-in-use":"used","auth/invalid-credential":"bad","auth/weak-password":"weak"};
+const fail=e=>window.ml.auth(codes[e.code]||"fail");
+let stop=null, busy=false;
+function show(user){
+  $("auth").hidden=!!user;
+  $("menu").hidden=$("chat").hidden=!user;
+  $("hello").textContent=user?(user.displayName||user.email.split("@")[0]):"";
+}
+$("auth").onsubmit=async e=>{
+  e.preventDefault();
+  const email=$("email").value.trim(), pass=$("pass").value, name=$("name").value.trim();
+  if(window.ml.isSignup()&&!name)return window.ml.auth("needName");
+  if(pass.length<6)return window.ml.auth("weak");
+  if(busy)return;
+  busy=true;window.ml.auth(null);
+  try{
+    if(window.ml.isSignup()){
+      const {user}=await createUserWithEmailAndPassword(auth,email,pass);
+      await updateProfile(user,{displayName:name});
+      show(user);
+    }else await signInWithEmailAndPassword(auth,email,pass);
+    $("pass").value="";
+  }catch(err){fail(err)}
+  busy=false;
+};
+$("reset").onclick=async()=>{
+  const email=$("email").value.trim();
+  if(!email)return window.ml.auth("needEmail");
+  try{await sendPasswordResetEmail(auth,email);window.ml.auth("resetSent")}catch(err){fail(err)}
+};
+$("logout").onclick=async()=>{await leave();signOut(auth)};
+
+const db=getFirestore(app), rooms=collection(db,"rooms");
+let list=[], current=null, roomKey=null, stopRooms=null;
+const t=k=>window.ml.t(k), me=()=>auth.currentUser.uid;
+const myName=()=>(auth.currentUser.displayName||auth.currentUser.email.split("@")[0]).slice(0,16);
+const say=k=>{roomKey=k;$("roomMsg").textContent=k?t(k):""};
+function row(text,label,fn){
+  const d=document.createElement("div"),span=document.createElement("span");
+  d.className="row";span.textContent=text;d.append(span);
+  if(label){const b=document.createElement("button");b.textContent=label;b.onclick=fn;d.append(b)}
+  return d;
+}
+let opened=0;
+function fillRole(el,role){
+  const [name,info]=t(role);
+  el.querySelector("summary").textContent=el.open?name:t("showRole");
+  el.querySelector("p").textContent=info;
+  el.ontoggle=()=>fillRole(el,role);
+}
+window.ml.fillRole=fillRole;
+function render(){
+  if(!auth.currentUser)return;
+  const r=list.find(x=>x.id===current);
+  if(current&&(!r||!r.players[me()])){current=null;say("gone")}
+  const inRoom=!!current;
+  if(!inRoom&&window.ml.closeVillage)window.ml.closeVillage();
+  $("home").hidden=inRoom;$("room").hidden=!inRoom;
+  $("roomMsg").textContent=roomKey?t(roomKey):"";
+  if(inRoom){
+    const all=Object.entries(r.players), host=r.host===me();
+    $("title").textContent=`${r.name} (${all.length}/${r.max})`;
+    $("players").replaceChildren(...all.map(([id,p])=>row(
+      `${p.name}${id===r.host?" ("+t("host")+")":""}: ${t(p.ready?"isReady":"waiting")}`,
+      host&&id!==me()?t("kick"):null,
+      ()=>updateDoc(doc(rooms,r.id),{["players."+id]:deleteField()}).catch(()=>say("denied")))));
+    [...$("level").options].forEach(o=>o.textContent=t(o.value));
+    const voting=r.status==="voting";
+    $("hostBox").hidden=!host||!!r.status;$("ready").hidden=!!r.status;
+    if(voting){
+      const left=Math.max(0,Math.ceil((r.voteEnd-Date.now())/1000));
+      $("maps").replaceChildren(row(`${t("vote")} (${left}s)`),...[0,1,2,3,4].map(i=>row(
+        `${t("m"+i)}: ${all.filter(([,p])=>p.vote===i).length}`,
+        r.players[me()].vote===undefined?"✓":null,
+        ()=>updateDoc(doc(rooms,r.id),{["players."+me()+".vote"]:i}).catch(()=>say("denied")))));
+    }else $("maps").replaceChildren(...(r.status?[row(`${t("chosen")}: ${t("m"+r.map)}`)]:[]));
+    $("enter").hidden=r.status!=="chosen";
+    const role=r.players[me()].role;$("roleCard").hidden=!role;
+    if(r.began&&Date.now()<r.began+20000&&opened!==r.began){opened=r.began;setTimeout(()=>window.ml.village&&window.ml.village(r,me()))}
+    if(role)fillRole($("roleCard"),role);
+    $("enter").onclick=()=>window.ml.village&&window.ml.village(r,me());
+    $("ready").textContent=t(r.players[me()].ready?"unready":"ready");
+  }else{
+    const fresh=list.filter(x=>(!x.status||x.players[me()])&&(!x.created||Date.now()-x.created.toMillis()<108e5));
+    $("list").replaceChildren(...(fresh.length?fresh.map(x=>row(
+      `${x.private?"🔒 ":""}${x.name}: ${Object.keys(x.players).length}/${x.max} ${t("players")}`,
+      t(x.players[me()]?"enter":"join"),()=>join(x))):[row(t("none"))]));
+  }
+}
+window.ml.render=render;
+window.ml.room=()=>list.find(x=>x.id===current);
+window.ml.link=pair=>updateDoc(doc(rooms,current),{["players."+me()+".link"]:pair});
+window.ml.net={
+  send:(room,d)=>setDoc(doc(db,"rooms",room,"pos",me()),d),
+  listen:(room,cb,err)=>onSnapshot(collection(db,"rooms",room,"pos"),q=>q.forEach(d=>cb(d.id,d.data())),err)
+};
+async function join(x){
+  say(null);
+  if(x.players[me()]){current=x.id;return render()}
+  const pw=x.private?prompt(t("askPw")):null;
+  if(x.private&&pw===null)return;
+  const ref=doc(rooms,x.id);
+  try{
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(ref);
+      if(!snap.exists())throw new Error("gone");
+      const r=snap.data();
+      if(Object.keys(r.players).length>=r.max)throw new Error("full");
+      if(r.private)tx.set(doc(ref,"keys",me()),{pw});
+      tx.update(ref,{["players."+me()]:{name:myName(),ready:false}});
+    });
+    const r=list.find(y=>y.id===x.id)||x;
+    r.players[me()]=r.players[me()]||{name:myName(),ready:false};
+    current=x.id;render();
+  }catch(e){say(e.message==="full"||e.message==="gone"?e.message:"denied")}
+}
+async function leave(){
+  const r=list.find(x=>x.id===current);
+  if(!r)return;
+  current=null;
+  try{
+    if(r.host===me())await deleteDoc(doc(rooms,r.id));
+    else await updateDoc(doc(rooms,r.id),{["players."+me()]:deleteField()});
+  }catch(e){say("denied")}
+  render();
+}
+$("leave").onclick=leave;
+const names=["Luna","Bruno","Mira","Otto","Selene","Nikos","Greta","Elias","Freya","Stavros","Ida","Konrad"];
+const host=()=>list.find(x=>x.id===current&&x.host===me());
+function addBots(players,count){
+  const used=Object.values(players).map(p=>p.name);
+  names.filter(n=>!used.includes("🤖 "+n)).sort(()=>Math.random()-.5).slice(0,Math.max(0,count)).forEach(n=>{
+    players["bot_"+n]={name:"🤖 "+n,ready:true,bot:true,level:$("level").value};
+  });
+  return players;
+}
+const save=data=>updateDoc(doc(rooms,current),data).catch(()=>say("denied"));
+$("addBot").onclick=()=>{
+  const r=host();
+  if(r&&Object.keys(r.players).length<r.max)save({players:addBots({...r.players},1)});
+};
+$("start").onclick=()=>{
+  const r=host();if(!r)return;
+  if(Object.entries(r.players).some(([id,p])=>id!==r.host&&!p.ready))return say("notReady");
+  let players=JSON.parse(JSON.stringify(r.players));
+  if($("fill").checked)players=addBots(players,8-Object.keys(players).length);
+  if(Object.keys(players).length<8)return say("few");
+  for(const p of Object.values(players)){
+    if(p.bot)p.vote=Math.floor(Math.random()*5);else delete p.vote;
+  }
+  say(null);save({players,status:"voting",voteEnd:Date.now()+30000});
+};
+setInterval(()=>{
+  const r=list.find(x=>x.id===current);
+  if(!r||r.status!=="voting")return;
+  render();
+  const all=Object.values(r.players);
+  if(r.host!==me()||(Date.now()<r.voteEnd&&all.some(p=>p.vote===undefined)))return;
+  const count=[0,1,2,3,4].map(i=>all.filter(p=>p.vote===i).length);
+  const best=[0,1,2,3,4].filter(i=>count[i]===Math.max(...count));
+  const ids=Object.keys(r.players).sort(()=>Math.random()-.5);
+  const deck=["wolf","wolf",...(ids.length>=12?["wolf"]:[]),"seer","witch","cupid"];
+  const data={status:"chosen",map:best[Math.floor(Math.random()*best.length)],began:Date.now()+8000};
+  ids.forEach((id,i)=>data["players."+id+".role"]=deck[i]||"villager");
+  ids.forEach((id,i)=>{if(deck[i]==="cupid"&&r.players[id].bot)data["players."+id+".link"]=[...ids].sort(()=>Math.random()-.5).slice(0,2)});
+  save(data);
+},1000);
+$("ready").onclick=()=>{
+  const r=list.find(x=>x.id===current);
+  updateDoc(doc(rooms,current),{["players."+me()+".ready"]:!r.players[me()].ready}).catch(()=>say("denied"));
+};
+$("newRoom").onsubmit=async e=>{
+  e.preventDefault();say(null);
+  const name=$("rname").value.trim(), pw=$("rpw").value, ref=doc(rooms);
+  if(!name||current)return;
+  const batch=writeBatch(db);
+  batch.set(ref,{name,max:+$("max").value,private:!!pw,host:me(),created:serverTimestamp(),players:{[me()]:{name:myName(),ready:false}}});
+  if(pw)batch.set(doc(ref,"secret","pw"),{pw});
+  current=ref.id;
+  try{await batch.commit();$("rname").value=$("rpw").value=""}
+  catch(err){current=null;say("denied");render()}
+};
+window.ml.send=text=>{
+  const u=auth.currentUser;
+  return addDoc(chat,{uid:u.uid,name:(u.displayName||u.email.split("@")[0]).slice(0,16),text,time:serverTimestamp()});
+};
+onAuthStateChanged(auth,user=>{
+  show(user);
+  if(stop){stop();stop=null}
+  $("log").replaceChildren();
+  if(stopRooms){stopRooms();stopRooms=null}
+  current=null;list=[];say(null);
+  if(!user)return;
+  stopRooms=onSnapshot(query(rooms,orderBy("created","desc"),limit(30)),snap=>{
+    list=snap.docs.map(d=>({id:d.id,...d.data()}));render();
+  },()=>say("denied"));
+  stop=onSnapshot(query(chat,orderBy("time","desc"),limit(50)),snap=>{
+    $("log").replaceChildren(...snap.docs.reverse().map(d=>{
+      const p=document.createElement("p"),b=document.createElement("b");
+      b.textContent=d.data().name+": ";
+      p.append(b,d.data().text);
+      return p;
+    }));
+    $("log").scrollTop=$("log").scrollHeight;
+    window.ml.setStatus(null);
+  },()=>window.ml.setStatus("error"));
+});
+</script>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+const $=id=>document.getElementById(id);
+let R=null;
+const mat=(c,e,flat)=>new THREE.MeshStandardMaterial({color:c,flatShading:flat,emissive:e||0,roughness:.85});
+function grain(repeat){
+  const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
+  for(let i=0;i<128;i+=2)for(let j=0;j<128;j+=2){const v=180+Math.random()*75|0;x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(i,j,2,2)}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+function add(p,geo,c,x,y,z,e){const m=new THREE.Mesh(geo,mat(c,e,geo.type==="ConeGeometry"));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d), cone=(r,h,n=7)=>new THREE.ConeGeometry(r,h,n), cyl=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,8), ball=r=>new THREE.IcosahedronGeometry(r,1);
+//           night sky, ground, leaves, roof
+const THEMES=[[0x131d45,0x2f4a3a,0x1f4d3a,0x5a3550],[0x2a3a62,0xdfe8f5,0x9fc4c0,0xeef3ff],[0x2b1f3d,0x6b4a2b,0xd9701f,0x8c3b24],[0x120f1c,0x2b2b33,0x3a3347,0x26222f],[0x27356b,0x4f8a45,0xf29ac0,0xb5524a]];
+const ball2=(r,d=2)=>new THREE.IcosahedronGeometry(r,d), cap=(r,h)=>new THREE.CapsuleGeometry(r,h,4,10);
+function limb(p,x,y,len,r,color,end,list){
+  const g=new THREE.Group();g.position.set(x,y,0);p.add(g);
+  add(g,cap(r,len-r),color,0,-len/2,0);add(g,ball2(r*1.25,1),end,0,-len,.04);list.push(g);
+}
+function character(color,n){
+  const g=new THREE.Group(),human=new THREE.Group(),wolf=new THREE.Group(),legs=[],arms=[];
+  const skin=[0xf1c7a3,0xd9a37c,0xa86f4c][n%3],hair=[0x3a2416,0xc9a04a,0x14101a,0x8a3b1e][n%4],dark=color.clone().multiplyScalar(.5);
+  for(const x of[-.18,.18])limb(human,x,.85,.72,.13,0x2b2638,0x2a1a10,legs);
+  add(human,cyl(.3,.46,.95),color,0,1.3,0);add(human,cyl(.39,.41,.12),0x5a3a1e,0,1.05,0);add(human,box(.14,.12,.05),0xd8b04a,0,1.05,.4);
+  for(const x of[-.43,.43])limb(human,x,1.68,.72,.11,color,skin,arms);
+  add(human,ball2(.34),skin,0,2.08,0);
+  for(const x of[-.12,.12])add(human,ball2(.045,1),0x14101a,x,2.11,.31);
+  add(human,ball2(.06,1),skin,0,2.01,.34);
+  add(human,new THREE.SphereGeometry(.38,12,8,0,6.283,0,1.4),hair,0,2.12,-.03).rotation.x=-.35;
+  if(n%3===0)add(human,cone(.45,.6,10),dark,0,2.65,-.05);
+  if(n%3===1){add(human,cyl(.55,.55,.05),0x4a3020,0,2.37,0);add(human,cyl(.26,.3,.28),0x4a3020,0,2.5,0)}
+  add(human,box(.75,1.15,.07),dark,0,1.25,-.42).rotation.x=.12;
+  const fur=0x4b4553,light=0x77707f;
+  for(const x of[-.25,.25]){limb(wolf,x,.9,.75,.17,fur,0x2b2731,legs);add(wolf,cone(.13,.5,4),fur,x,2.75,0);add(wolf,cone(.07,.3,4),0x8a5a68,x,2.72,.07);add(wolf,ball2(.065,1),0xffd23f,x*.55,2.34,.37,0xffb000);add(wolf,cone(.035,.13,5),0xffffff,x*.35,2.03,.66).rotation.x=Math.PI}
+  add(wolf,ball2(.56),fur,0,1.62,0).scale.set(1.15,1,.85);add(wolf,cyl(.42,.3,.6),fur,0,1.1,0);add(wolf,ball2(.33),light,0,1.55,.3).scale.set(1,1.2,.6);
+  add(wolf,ball2(.4),fur,0,2.3,.05);add(wolf,box(.3,.22,.45),light,0,2.17,.48);add(wolf,ball2(.08,1),0x100c14,0,2.25,.73);
+  for(const x of[-.7,.7]){limb(wolf,x,1.9,1.05,.14,fur,0x2b2731,arms);const a=arms[arms.length-1];for(const c of[-.08,0,.08])add(a,cone(.03,.2,4),0xeeeeee,c,-1.2,.1).rotation.x=Math.PI-.4}
+  add(wolf,cap(.17,.8),fur,0,.95,-.65).rotation.x=-.9;
+  wolf.visible=false;g.add(human,wolf);
+  g.userData={human,wolf,legs,arms};return g;
+}
+const rnd=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
+function label(text){
+  const c=document.createElement("canvas");c.width=256;c.height=64;
+  const x=c.getContext("2d");x.font="bold 32px serif";x.textAlign="center";x.fillStyle="#fff";x.shadowColor="#000";x.shadowBlur=6;x.fillText(text,128,42);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));
+  s.scale.set(2.6,.65,1);s.position.y=3.2;return s;
+}
+window.ml.closeVillage=()=>{if(R){R.stop();R=null}$("world").hidden=true};
+window.ml.village=(room,uid)=>{
+  window.ml.closeVillage();$("world").hidden=false;
+  const [sky,ground,leaf,roof]=THEMES[room.map||0];
+  const scene=new THREE.Scene();scene.fog=new THREE.Fog(sky,28,80);
+  const cv=document.createElement("canvas");cv.width=2;cv.height=256;
+  const cx=cv.getContext("2d"),gr=cx.createLinearGradient(0,0,0,256),hex=n=>"#"+n.toString(16).padStart(6,"0");
+  gr.addColorStop(0,"#05071a");gr.addColorStop(.55,hex(sky));gr.addColorStop(1,"#6a5590");cx.fillStyle=gr;cx.fillRect(0,0,2,256);
+  scene.background=new THREE.CanvasTexture(cv);scene.background.colorSpace=THREE.SRGBColorSpace;
+  const dots=(count,color,size,spread,low,high)=>{
+    const a=[];for(let i=0;i<count;i++)a.push((Math.random()-.5)*spread,low+Math.random()*(high-low),(Math.random()-.5)*spread);
+    const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(a,3));
+    const p=new THREE.Points(geo,new THREE.PointsMaterial({color,size,fog:false}));scene.add(p);return p;
+  };
+  const stars=dots(500,0xffffff,.35,240,25,110);
+  const air=dots(350,[0xcfd8ff,0xffffff,0xff9a3c,0x8cff9a,0xffb7d5][room.map||0],.14,60,0,14);
+  const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,300);
+  const ren=new THREE.WebGLRenderer({antialias:true});
+  ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.setSize(innerWidth,innerHeight);ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.25;$("world").prepend(ren.domElement);
+  const hemi=new THREE.HemisphereLight(0xaab8ff,0x302a40,1.3);scene.add(hemi);
+  const moonLight=new THREE.DirectionalLight(0xbfd0ff,1.2);moonLight.position.set(-20,30,-25);moonLight.castShadow=true;
+  moonLight.shadow.mapSize.set(2048,2048);Object.assign(moonLight.shadow.camera,{left:-35,right:35,top:35,bottom:-35});scene.add(moonLight);
+  const orb=add(scene,ball2(5,4),0xdfe6f5,-50,38,-70,0xaab4d0);orb.material.fog=false;orb.castShadow=false;
+  const gc=document.createElement("canvas");gc.width=gc.height=128;const gx=gc.getContext("2d"),rg=gx.createRadialGradient(64,64,14,64,64,64);
+  rg.addColorStop(0,"#ffffff99");rg.addColorStop(1,"#ffffff00");gx.fillStyle=rg;gx.fillRect(0,0,128,128);
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),fog:false,depthWrite:false}));glow.scale.set(30,30,1);orb.add(glow);
+  const nightBg=scene.background,dayBg=new THREE.Color(0x9cc4ee),nightFog=new THREE.Color(sky);
+  const floor=add(scene,new THREE.CircleGeometry(60,48),ground,0,0,0);floor.rotation.x=-Math.PI/2;floor.material.map=grain(40);floor.material.bumpMap=floor.material.map;floor.material.bumpScale=2;
+  add(scene,new THREE.RingGeometry(6,9,32),0x6b6b78,0,.02,0).rotation.x=-Math.PI/2;
+  const solid=[[0,0,1.6]];
+  const house=(x,z,church)=>{
+    const g=new THREE.Group();g.position.set(x,0,z);g.lookAt(0,0,0);scene.add(g);
+    add(g,box(5,3,4),church?0x8a8a99:0xc3a077,0,1.5,0).material.map=grain(2);
+    add(g,cone(4,2.4,4),roof,0,4.2,0).rotation.y=Math.PI/4;
+    add(g,box(1,1.8,.1),0x3b2416,0,.9,2.02);add(g,ball2(.07,1),0xd8b04a,.3,.9,2.1);
+    add(g,box(5.3,.5,4.3),0x55535e,0,.25,0);add(g,box(.6,1.8,.6),0x6b4a42,1.5,4.3,-.8);
+    for(const bx of[-2.5,-.8,.8,2.5])add(g,box(.18,3,.12),0x3b2416,bx,1.5,2.04);
+    for(const by of[1.2,2.9])for(const bx of[-1.65,1.65])add(g,box(1.7,.16,.12),0x3b2416,bx,by,2.05);
+    for(const wx of[-1.6,1.6]){add(g,box(.07,.8,.05),0x3b2416,wx,1.8,2.1);add(g,box(.8,.07,.05),0x3b2416,wx,1.8,2.1)}
+    for(const wx of[-1.6,1.6])add(g,box(.8,.8,.1),0xffc56b,wx,1.8,2.02,0xc97a20);
+    if(church){add(g,box(1.8,7,1.8),0x8a8a99,0,3.5,-1);add(g,cone(1.5,3,4),roof,0,8.5,-1)}
+    solid.push([x,z,3]);
+  };
+  for(let i=0;i<7;i++){const a=i/7*6.283+.4;house(Math.sin(a)*16,Math.cos(a)*16,i===3)}
+  add(scene,cyl(2,2.2,.6),0x777788,9,.3,3);add(scene,cyl(.3,.4,2),0x8a8a99,9,1,3);add(scene,cyl(1.7,1.7,.1),0x4a8bd0,9,.62,3,0x123a66);solid.push([9,3,2.3]);
+  for(let i=0;i<260;i++){const a=rnd(i)*6.283,d=6+rnd(i+500)*.0+((i<130)?rnd(i+900)*3:6+rnd(i+900)*13),x=Math.sin(a)*d,z=Math.cos(a)*d;
+    add(scene,ball2(.12+rnd(i)*.15,0),0x66656f,x,.02,z).scale.y=.25}
+  for(let i=0;i<220;i++){const a=rnd(i+40)*6.283,d=10+rnd(i+70)*20,x=Math.sin(a)*d,z=Math.cos(a)*d,m=room.map||0;
+    if(m===3&&i<30)add(scene,box(.6,.9,.18),0x77757f,x,.45,z).rotation.z=rnd(i)*.3-.15;
+    else if(m===2&&i<30)add(scene,ball2(.35,1),0xe8761e,x,.25,z,0x552000).scale.y=.75;
+    else if(m===4&&i<140){add(scene,cyl(.02,.02,.4),0x2f6a30,x,.2,z);add(scene,ball2(.11,0),[0xff6fa5,0xffe25a,0xb58cff][i%3],x,.45,z)}
+    else add(scene,cone(.12,.4,4),leaf,x,.2,z)}
+  for(let i=0;i<110;i++){
+    const a=rnd(i+1)*6.283,d=24+rnd(i+200)*28,x=Math.sin(a)*d,z=Math.cos(a)*d,h=3+rnd(i+300)*3;
+    add(scene,cyl(.2,.3,1.4),0x4a3020,x,.7,z);for(let k=0;k<3;k++)add(scene,cone(1.5-k*.35,h*.55),leaf,x,1.2+h*(.25+k*.25),z);
+  }
+  for(let i=0;i<6;i++){const a=i/6*6.283,x=Math.sin(a)*9.5,z=Math.cos(a)*9.5;add(scene,cyl(.08,.1,2.6),0x222233,x,1.3,z);add(scene,ball(.22),0xffd28a,x,2.7,z,0xffa030)}
+  for(let i=0;i<8;i++){const a=i/8*6.283;add(scene,ball(.35),0x666677,Math.sin(a)*1.3,.2,Math.cos(a)*1.3)}
+  const puff=rgb=>{const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d"),g=x.createRadialGradient(32,32,2,32,32,32);
+    g.addColorStop(0,`rgba(${rgb},1)`);g.addColorStop(1,`rgba(${rgb},0)`);x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)};
+  const fireTex=puff("255,150,50"),smokeTex=puff("110,110,125");
+  const flames=[...Array(70)].map((_,i)=>{const smoke=i>=50,m=new THREE.Sprite(new THREE.SpriteMaterial({map:smoke?smokeTex:fireTex,transparent:true,depthWrite:false,blending:smoke?THREE.NormalBlending:THREE.AdditiveBlending}));m.userData={smoke,age:Math.random()};scene.add(m);return m});
+  for(let i=0;i<6;i++){const a=i/6*6.283,w=add(scene,cyl(.11,.14,1.7),0x3a2314,Math.sin(a)*.4,.3,Math.cos(a)*.4);w.rotation.set(Math.cos(a)*-1.1,0,Math.sin(a)*1.1)}
+  for(let i=0;i<room.max;i++){const a=i/Object.keys(room.players).length*6.283;if(i<Object.keys(room.players).length){const w=add(scene,cyl(.22,.22,1.3),0x5a3b22,Math.sin(a)*4.25,.22,Math.cos(a)*4.25);w.rotation.set(0,a,1.5708)}}
+  const blades=new THREE.InstancedMesh(new THREE.ConeGeometry(.035,.45,3),mat(leaf),5000),dummy=new THREE.Object3D();
+  for(let i=0;i<5000;i++){const a=Math.random()*6.283,d=9.5+Math.random()*24;dummy.position.set(Math.sin(a)*d,.18,Math.cos(a)*d);dummy.rotation.set(Math.random()*.5-.25,a,Math.random()*.5-.25);dummy.scale.setScalar(.5+Math.random());dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix)}
+  blades.receiveShadow=true;scene.add(blades);
+  const fire=new THREE.PointLight(0xff8a30,60,30);fire.position.y=2;fire.castShadow=true;fire.shadow.bias=-.005;scene.add(fire);
+  const sparks=[...Array(40)].map(()=>{const m=add(scene,box(.06,.06,.06),0xffb040,0,Math.random()*5,0,0xff8000);return m});
+  const all=Object.entries(room.players),bots=[],others={};let hero;
+  all.forEach(([id,p],i)=>{
+    const a=i/all.length*6.283,c=character(new THREE.Color().setHSL(i/all.length,.55,.42),i);
+    c.position.set(Math.sin(a)*4,0,Math.cos(a)*4);c.rotation.y=a+Math.PI;c.add(label(p.name));scene.add(c);
+    if(id===uid)hero=c;else if(p.bot)bots.push({c,seed:i*97+[...p.name].reduce((n,ch)=>n+ch.charCodeAt(0),0)});else others[id]={c,x:c.position.x,z:c.position.z};
+  });
+  const keys={},joy={x:0,y:0};let yaw=hero.position.x?Math.atan2(hero.position.x,hero.position.z):0,vy=0,drag=null,last=performance.now(),frame;
+  const key=e=>{if(e.target.tagName!=="INPUT")keys[e.code]=e.type==="keydown"};
+  addEventListener("keydown",key);addEventListener("keyup",key);
+  const size=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)};addEventListener("resize",size);
+  ren.domElement.onpointerdown=e=>{drag=e.clientX;ren.domElement.setPointerCapture(e.pointerId)};
+  ren.domElement.onpointermove=e=>{if(drag!==null){yaw-=(e.clientX-drag)*.008;drag=e.clientX}};
+  ren.domElement.onpointerup=ren.domElement.onpointercancel=()=>drag=null;
+  const st=$("stick"),knob=st.firstElementChild;
+  st.onpointermove=e=>{if(!e.buttons)return;const r=st.getBoundingClientRect(),x=(e.clientX-r.left-60)/50,y=(e.clientY-r.top-60)/50,l=Math.max(1,Math.hypot(x,y));joy.x=x/l;joy.y=y/l;knob.style.transform=`translate(${joy.x*35}px,${joy.y*35}px)`};
+  st.onpointerdown=e=>{st.setPointerCapture(e.pointerId);st.onpointermove(e)};
+  st.onpointerup=st.onpointercancel=()=>{joy.x=joy.y=0;knob.style.transform=""};
+  const jump=()=>{if(hero.position.y===0)vy=7};
+  const form=(c,w)=>{const u=c.userData;u.wolf.visible=w;u.human.visible=!w;c.scale.setScalar(w?1.15:1)};
+  const me=room.players[uid],isWolf=me.role==="wolf";
+  let night=true,day=0,hud="",stood=false;
+  const morph=()=>{if(isWolf&&night)form(hero,!hero.userData.wolf.visible)};
+  $("myRole").hidden=!me.role;$("myRole").open=false;if(me.role)window.ml.fillRole($("myRole"),me.role);
+  $("netMsg").textContent="";
+  const offline=()=>$("netMsg").textContent="⚠️ Live movement blocked. Check the Firestore rules.";
+  const unsub=window.ml.net.listen(room.id,(id,d)=>{const o=others[id];if(o){o.x=d.x;o.z=d.z;form(o.c,!!d.wolf)}},offline);
+  let sent="";
+  const sync=setInterval(()=>{
+    const d={x:+hero.position.x.toFixed(1),z:+hero.position.z.toFixed(1),wolf:hero.userData.wolf.visible},j=JSON.stringify(d);
+    if(j!==sent){sent=j;window.ml.net.send(room.id,d).catch(offline)}
+  },300);
+  function follow(c,x,z,dt,t){
+    const ex=x-c.position.x,ez=z-c.position.z,d=Math.hypot(ex,ez),go=d>.15;
+    walk(c,go?ex/d:0,go?ez/d:0,go?Math.min(d,dt*Math.max(3,d*4)):0,t);
+  }
+  $("jump").onclick=jump;$("wolf").onclick=morph;$("exit").onclick=window.ml.closeVillage;
+  function walk(c,dx,dz,dist,t){
+    const p=c.position;p.x+=dx*dist;p.z+=dz*dist;
+    for(const[x,z,r]of solid){const ex=p.x-x,ez=p.z-z,d=Math.hypot(ex,ez);if(d<r&&d){p.x=x+ex/d*r;p.z=z+ez/d*r}}
+    const d=Math.hypot(p.x,p.z);if(d>50){p.x*=50/d;p.z*=50/d}
+    const sw=dist?Math.sin(t*.012)*.7:0;
+    if(dist)c.rotation.y=Math.atan2(dx,dz);
+    c.userData.legs.forEach((l,i)=>l.rotation.x=i?sw:-sw);c.userData.arms.forEach((l,i)=>l.rotation.x=i?-sw:sw);
+  }
+  const box2=$("ritual"),info=box2.firstElementChild,opts=box2.lastElementChild;
+  let shown="",picked=[],finished=false;
+  function ritual(step){
+    const key=step+lang()+finished;if(key===shown)return;shown=key;
+    box2.hidden=!step;$("stick").hidden=$("acts").hidden=!!step;
+    if(!step)return;
+    const tr=window.ml.t,mine=(step==="cup"&&me.role==="cupid")||(step==="see"&&me.role==="seer");
+    opts.replaceChildren();
+    info.textContent=tr(step)+". "+(step==="gather"?"":!mine?tr("wait"):finished?tr("done"):tr(step==="cup"?"pick2":"pick1"));
+    if(!mine||finished||(step==="cup"&&(window.ml.room()||room).players[uid].link))return;
+    for(const[id,p]of all){
+      if(step==="see"&&id===uid)continue;
+      const b=document.createElement("button");b.textContent=p.name;b.setAttribute("aria-pressed",picked.includes(id));
+      b.onclick=()=>{
+        if(step==="see"){finished=true;ritual(step);info.textContent=p.name+": "+tr((window.ml.room()||room).players[id].role)[0];return}
+        picked=picked.includes(id)?picked.filter(x=>x!==id):[...picked,id];
+        b.setAttribute("aria-pressed",picked.includes(id));
+        if(picked.length===2){finished=true;window.ml.link(picked).then(()=>ritual(step)).catch(()=>{finished=false;info.textContent=tr("denied")})}
+      };
+      opts.append(b);
+    }
+  }
+  const lang=()=>document.documentElement.lang;
+  function loop(t){
+    const sitting=Date.now()<(room.began||0)+50000;
+    frame=requestAnimationFrame(loop);
+    const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;
+    let mx=joy.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),my=joy.y+(keys.KeyS?1:0)-(keys.KeyW?1:0);
+    const l=Math.hypot(mx,my),f=sitting?0:l>1?1/l:1;mx*=f;my*=f;
+    const dx=mx*Math.cos(yaw)+my*Math.sin(yaw),dz=my*Math.cos(yaw)-mx*Math.sin(yaw),m=Math.hypot(dx,dz);
+    walk(hero,m?dx/m:0,m?dz/m:0,m*dt*(keys.ShiftLeft?10:6),t);
+    if(keys.Space&&!sitting)jump();
+    if(!sitting){vy-=20*dt;hero.position.y=Math.max(0,hero.position.y+vy*dt);if(!hero.position.y)vy=0}
+    const now=Date.now(),step=Math.floor(now/8000),k=Math.min(1,now%8000/4000);
+    for(const b of sitting?[]:bots){
+      const at=n=>{const a=rnd(b.seed+n)*6.283,r=3+rnd(b.seed+n+.5)*8;return[Math.sin(a)*r,Math.cos(a)*r]};
+      const p=at(step-1),q=at(step);
+      follow(b.c,p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k,dt,t);
+    }
+    if(!sitting)for(const o of Object.values(others))follow(o.c,o.x,o.z,dt,t);
+    const ap=air.geometry.attributes.position;
+    for(let i=0;i<ap.count;i++){let y=ap.getY(i)+dt*(room.map===3?.4:-1.2);if(y<0)y=14;if(y>14)y=0;ap.setY(i,y)}
+    ap.needsUpdate=true;
+    flames.forEach((m,i)=>{const u=m.userData;u.age=(u.age+dt*(u.smoke?.25:1.3))%1;const k=u.age;
+      m.position.set(Math.sin(i*7+t*.003)*.35*(1-k)+(u.smoke?k*k*1.5:0),u.smoke?1.6+k*4:.35+k*1.7,Math.cos(i*5+t*.002)*.35*(1-k));
+      m.scale.setScalar(u.smoke?.5+k*1.8:1.1*(1-k)+.15);m.material.opacity=u.smoke?.3*Math.sin(k*3.14):.8*(1-k)});
+    fire.intensity=55+Math.sin(t*.017)*10+Math.random()*6;
+    sparks.forEach((m,i)=>{m.position.y+=dt*(1+i%3);if(m.position.y>5)m.position.y=1;m.position.x=Math.sin(t*.001+i)*m.position.y*.2;m.position.z=Math.cos(t*.0013+i*2)*m.position.y*.2});
+    const since=Date.now()-(room.began||0),gone=Math.max(0,since-50000);
+    const stage=since<0?"gather":since<30000?"cup":since<50000?"see":"";
+    if(stage==="see"&&shown.startsWith("cup"))finished=false;
+    ritual(stage);
+    night=!!stage||Math.floor(gone/60000)%2===0;
+    const left=stage?Math.ceil(((stage==="gather"?0:stage==="cup"?30000:50000)-since)/1000):60-Math.floor(gone/1000)%60;
+    const text=window.ml.t(stage||(night?"night":"day"))+" "+left+"s";
+    const pair=Object.values((window.ml.room()||room).players).find(p=>p.link)?.link;
+    $("love").textContent=!stage||stage==="see"?(pair?.includes(uid)?window.ml.t("love")+room.players[pair.find(x=>x!==uid)]?.name:""):"";
+    if(stage){
+      for(const c of[hero,...bots.map(b=>b.c),...Object.values(others).map(o=>o.c)]){
+        c.position.y=-.4;c.userData.legs.forEach(l=>l.rotation.x=-1.45);c.userData.arms.forEach(l=>l.rotation.x=-.5);
+      }
+    }else if(!stood){stood=true;hero.position.y=0;[...bots.map(b=>b.c),...Object.values(others).map(o=>o.c)].forEach(c=>c.position.y=0)}
+    if(text!==hud)$("phase").textContent=hud=text;
+    $("wolf").hidden=!(isWolf&&night);
+    if(!night&&hero.userData.wolf.visible)form(hero,false);
+    day+=((night?0:1)-day)*Math.min(1,dt*.8);
+    hemi.intensity=1.3+day*1.2;moonLight.intensity=1.2+day*1.4;
+    moonLight.color.set(0xbfd0ff).lerp(new THREE.Color(0xfff0d0),day);
+    scene.fog.color.copy(nightFog).lerp(dayBg,day);
+    scene.background=day>.5?dayBg:nightBg;stars.visible=day<.5;
+    orb.material.color.set(day>.5?0xffe08a:0xdfe6f5);orb.material.emissive.set(day>.5?0xffb020:0xaab4d0);
+    const p=hero.position,want=new THREE.Vector3(p.x+Math.sin(yaw)*8,p.y+4.5,p.z+Math.cos(yaw)*8);
+    cam.position.lerp(want,gone&&cam.position.lengthSq()?1-Math.exp(-dt*10):1);cam.lookAt(p.x,p.y+1.8,p.z);
+    ren.render(scene,cam);
+  }
+  frame=requestAnimationFrame(loop);
+  R={stop(){cancelAnimationFrame(frame);clearInterval(sync);unsub();nightBg.dispose();removeEventListener("keydown",key);removeEventListener("keyup",key);removeEventListener("resize",size);
+    scene.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});ren.dispose();ren.domElement.remove();joy.x=joy.y=0;knob.style.transform=""}};
+};
+</script>
+</body>
+</html>
